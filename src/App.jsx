@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useAuth } from './context/AuthContext'
+import Login from './components/Auth/Login'
 
 const MOCK_DONACIONES = [
   { id: 1, titulo: 'Cesta básica de alimentos', descripcion: 'Arroz, frijoles, aceite, azúcar, café', cantidad: 5, estado: 'disponible', tipo: 'alimentos' },
@@ -28,14 +30,30 @@ const TIPOS_COLORES = {
 }
 
 export default function App() {
+  const { usuario, cargando, logout } = useAuth()
   const [vista, setVista] = useState('dashboard')
-  const [usuario] = useState({ email: 'maria@ejemplo.com', rol: 'donante' })
+
+  if (cargando) {
+    return (
+      <div style={styles.loading}>
+        <div style={styles.spinner}>♥</div>
+        <p>Cargando...</p>
+      </div>
+    )
+  }
+
+  if (!usuario) {
+    return <Login />
+  }
 
   const totales = {
     donaciones: MOCK_DONACIONES.length,
     personas: MOCK_DONACIONES.reduce((acc, d) => acc + d.cantidad, 0),
     impacto: MOCK_DONACIONES.filter(d => d.tipo === 'dinero').reduce((acc, d) => acc + d.cantidad, 0) * 10
   }
+
+  const userEmail = usuario.email || 'usuario@ejemplo.com'
+  const userRole = 'donante'
 
   return (
     <div style={styles.app}>
@@ -97,9 +115,9 @@ export default function App() {
         <header style={styles.header}>
           <div></div>
           <div style={styles.headerRight}>
-            <span style={styles.userEmail}>{usuario.email}</span>
-            <span style={styles.badge}>Donante</span>
-            <button type="button" onClick={() => alert('Sesión cerrada')} style={styles.btnLogout}>Salir</button>
+            <span style={styles.userEmail}>{userEmail}</span>
+            <span style={styles.badge}>{userRole === 'donante' ? 'Donante' : 'Solicitante'}</span>
+            <button type="button" onClick={logout} style={styles.btnLogout}>Salir</button>
           </div>
         </header>
 
@@ -258,6 +276,19 @@ function CoordinacionView() {
 }
 
 const styles = {
+  loading: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '100vh',
+    background: 'linear-gradient(135deg, #E0E7FF 0%, #F3E8FF 50%, #FCE7F3 100%)',
+    gap: 16,
+  },
+  spinner: {
+    fontSize: '2rem',
+    animation: 'pulse 1s ease-in-out infinite',
+  },
   app: {
     display: 'flex',
     minHeight: '100vh',
