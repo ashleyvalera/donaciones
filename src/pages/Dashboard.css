@@ -1,0 +1,353 @@
+/* App Layout */
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.app-layout .sidebar {
+  width: 280px;
+  background: linear-gradient(180deg, #1E3A8A 0%, #1E3A8A);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  height: 100vh;
+}
+
+.app-layout .sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: white;
+  text-decoration: none;
+  margin-bottom: 2rem;
+}
+
+.app-layout .sidebar-logo span {
+  font-size: 1.5rem;
+}
+
+.app-layout .sidebar-nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.app-layout .sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.app-layout .sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+}
+
+.app-layout .sidebar-link.active {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.app-layout .sidebar-footer {
+  margin-top: auto;
+}
+
+.app-layout .sidebar-logout {
+  width: 100%;
+  padding: 0.75rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 10px;
+  color: white;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.app-layout .sidebar-logout:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Main Content */
+.app-layout .main-content {
+  flex: 1;
+  margin-left: 280px;
+  padding: 2rem;
+  background: #F8FAFC;
+}
+
+.app-layout .main-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.app-layout .main-header h1 {
+  font-size: 1.75rem;
+  color: #1E293B;
+  margin-bottom: 0.25rem;
+}
+
+.app-layout .main-header p {
+  color: #64748B;
+}
+
+/* Stats */
+.app-layout .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.app-layout .stat-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.app-layout .stat-icon {
+  font-size: 2rem;
+}
+
+.app-layout .stat-number {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1E293B;
+}
+
+.app-layout .stat-label {
+  font-size: 0.85rem;
+  color: #64748B;
+}
+
+.app-layout .stat-card.pending .stat-number { color: #F59E0B; }
+.app-layout .stat-card.active .stat-number { color: #3B82F6; }
+.app-layout .stat-card.completed .stat-number { color: #10B981; }
+
+/* Sections */
+.app-layout .section {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.app-layout .section h2 {
+  font-size: 1.25rem;
+  color: #1E293B;
+  margin-bottom: 1rem;
+}
+
+/* Filters */
+.app-layout .filters-bar {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.app-layout .search-input {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border: 2px solid #E2E8F0;
+  border-radius: 10px;
+}
+
+.app-layout .filters-bar select {
+  padding: 0.75rem 1rem;
+  border: 2px solid #E2E8F0;
+  border-radius: 10px;
+}
+
+/* Casos Grid */
+.app-layout .casos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.app-layout .caso-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+}
+
+.app-layout .caso-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.app-layout .caso-card.urgente {
+  border: 2px solid #EF4444;
+}
+
+.app-layout .urgente-badge {
+  position: absolute;
+  top: -10px;
+  right: 10px;
+  background: #EF4444;
+  color: white;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.app-layout .caso-card-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.app-layout .caso-categoria {
+  background: #DBEAFE;
+  color: #1E40AF;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.app-layout .caso-fecha {
+  font-size: 0.75rem;
+  color: #64748B;
+}
+
+.app-layout .caso-card h3 {
+  font-size: 1rem;
+  color: #1E293B;
+  margin-bottom: 0.5rem;
+}
+
+.app-layout .caso-card p {
+  font-size: 0.9rem;
+  color: #64748B;
+  margin-bottom: 1rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.app-layout .caso-card-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #64748B;
+  margin-bottom: 0.75rem;
+}
+
+.app-layout .caso-card-autor {
+  font-size: 0.85rem;
+  color: #3B82F6;
+  margin-bottom: 1rem;
+}
+
+.app-layout .caso-card-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Buttons */
+.btn {
+  padding: 0.75rem 1.5rem;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.btn-primary {
+  background: #3B82F6;
+  color: white;
+  border: none;
+}
+
+.btn-primary:hover {
+  background: #2563EB;
+}
+
+.btn-outline {
+  background: white;
+  color: #3B82F6;
+  border: 2px solid #3B82F6;
+}
+
+.btn-sm {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+/* Empty State */
+.app-layout .empty-state {
+  text-align: center;
+  padding: 3rem;
+  color: #64748B;
+}
+
+/* Loading */
+.app-layout .loading {
+  text-align: center;
+  padding: 3rem;
+  color: #64748B;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .app-layout .sidebar {
+    width: 70px;
+    padding: 1rem;
+  }
+  
+  .app-layout .sidebar-logo span:last-child {
+    display: none;
+  }
+  
+  .app-layout .sidebar-link span:last-child {
+    display: none;
+  }
+  
+  .app-layout .main-content {
+    margin-left: 70px;
+  }
+  
+  .app-layout .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
+  
+  .app-layout .sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+  }
+  
+  .app-layout .main-content {
+    margin-left: 0;
+  }
+}

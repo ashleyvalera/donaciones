@@ -4,6 +4,7 @@ import Header from './Header'
 import Sidebar from './Sidebar'
 import DonacionesList from '../Donaciones/DonacionesList'
 import DonacionForm from '../Donaciones/DonacionForm'
+import DonacionDetail from '../Donaciones/DonacionDetail'
 import SolicitudesList from '../Solicitudes/SolicitudesList'
 import SolicitudForm from '../Solicitudes/SolicitudForm'
 import MatchesList from '../Matches/MatchesList'
@@ -12,12 +13,29 @@ import Login from '../Auth/Login'
 import Registro from '../Auth/Registro'
 
 export default function Dashboard() {
-  const { usuario, cargando } = useAuth()
+  const { usuario, cargando, error } = useAuth()
   const [vistaActual, setVistaActual] = useState('donaciones')
   const [mostrarForm, setMostrarForm] = useState(false)
+  const [detalleId, setDetalleId] = useState(null)
+  const [tipoDetalle, setTipoDetalle] = useState(null)
 
   if (cargando) {
-    return <div className="loading">Cargando...</div>
+    return (
+      <div className="loading-screen">
+        <div className="loading-spinner"></div>
+        <p>Cargando...</p>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="error-screen">
+        <h2>Error</h2>
+        <p>{error}</p>
+        <button onClick={() => window.location.reload()}>Reintentar</button>
+      </div>
+    )
   }
 
   if (!usuario) {
@@ -28,18 +46,45 @@ export default function Dashboard() {
     )
   }
 
+  function handleVerDetalle(id) {
+    setDetalleId(id)
+    setTipoDetalle('donacion')
+  }
+
+  function handleVolver() {
+    setDetalleId(null)
+    setTipoDetalle(null)
+  }
+
   function renderVista() {
+    if (detalleId && tipoDetalle === 'donacion') {
+      return (
+        <DonacionDetail 
+          donacionId={detalleId}
+          onVolver={handleVolver}
+          onCrearMatch={() => {
+            setVistaActual('matches')
+            handleVolver()
+          }}
+        />
+      )
+    }
+
     switch (vistaActual) {
       case 'donaciones':
         return (
           <div className="vista-panel">
             <div className="vista-header">
-              <h2>Mis Donaciones</h2>
+              <h2>Donaciones Disponibles</h2>
               <button onClick={() => setMostrarForm(!mostrarForm)} className="btn-primary">
                 {mostrarForm ? 'Ver Lista' : 'Nueva Donacion'}
               </button>
             </div>
-            {mostrarForm ? <DonacionForm onGuardar={() => setMostrarForm(false)} /> : <DonacionesList />}
+            {mostrarForm ? (
+              <DonacionForm onGuardar={() => setMostrarForm(false)} />
+            ) : (
+              <DonacionesList onVerDetalle={handleVerDetalle} />
+            )}
           </div>
         )
       case 'solicitudes':
@@ -51,7 +96,11 @@ export default function Dashboard() {
                 {mostrarForm ? 'Ver Lista' : 'Nueva Solicitud'}
               </button>
             </div>
-            {mostrarForm ? <SolicitudForm onGuardar={() => setMostrarForm(false)} /> : <SolicitudesList />}
+            {mostrarForm ? (
+              <SolicitudForm onGuardar={() => setMostrarForm(false)} />
+            ) : (
+              <SolicitudesList />
+            )}
           </div>
         )
       case 'urgentes':
@@ -67,13 +116,13 @@ export default function Dashboard() {
         return (
           <div className="vista-panel">
             <div className="vista-header">
-              <h2>Matches</h2>
+              <h2>Mis Matches</h2>
             </div>
             <MatchesList />
           </div>
         )
       default:
-        return <DonacionesList />
+        return <DonacionesList onVerDetalle={handleVerDetalle} />
     }
   }
 

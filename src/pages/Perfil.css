@@ -1,0 +1,112 @@
+.perfil-page {
+  min-height: 100vh;
+  padding: 2rem;
+  background: #F1F5F9;
+}
+
+.perfil-page .perfil-container {
+  max-width: 600px;
+  margin: 0 auto;
+  background: white;
+  padding: 2rem;
+  border-radius: 16px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.perfil-page h1 {
+  color: #1E293B;
+  margin-bottom: 2rem;
+}
+
+.perfil-page .perfil-header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.perfil-page .perfil-avatar {
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, #3B82F6, #10B981);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 700;
+  color: white;
+}
+
+.perfil-page .perfil-info h2 {
+  color: #1E293B;
+  font-size: 1.5rem;
+}
+
+.perfil-page .perfil-info p {
+  color: #64748B;
+}
+
+.perfil-page .perfil-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.perfil-page .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.perfil-page .form-group label {
+  font-weight: 600;
+  color: #374151;
+}
+
+.perfil-page .form-group input,
+.perfil-page .form-group textarea {
+  padding: 0.75rem;
+  border: 2px solid #E2E8F0;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+
+.perfil-page .form-group input:focus,
+.perfil-page .form-group textarea:focus {
+  outline: none;
+  border-color: #3B82F6;
+}
+
+.perfil-page .form-group input.disabled {
+  background: #F1F5F9;
+  color: #64748B;
+}
+
+.perfil-page .perfil-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.perfil-page .btn {
+  padding: 0.75rem 1.5rem;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.perfil-page .btn-primary {
+  background: #3B82F6;
+  color: white;
+  border: none;
+}
+
+.perfil-page .btn-outline {
+  background: white;
+  color: #64748B;
+  border: 2px solid #E2E8F0;
+}

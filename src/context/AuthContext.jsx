@@ -1,6 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
-import { obtenerPerfilUsuario, crearPerfilUsuario } from '../lib/api'
 
 const AuthContext = createContext()
 
@@ -8,63 +7,225 @@ export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null)
   const [perfil, setPerfil] = useState(null)
   const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState(null)
+  
+  const mountedRef = useRef(true)
+  const initCompleteRef = useRef(false)
+
+  async function cargarPerfil(userId, userEmail) {
+    if (!mountedRef.current || !userId) return
+    
+    try {
+      const { data, error: errorPerfil } = await supabase
+        .from('usuarios')
+        .select('*')
+        .eq('id', userId)
+        .single()
+      
+      if (!mountedRef.current) return
+      
+      if (errorPerfil && errorPerfil.code === 'PGRST116') {
+        const nombreTemp = userEmail ? userEmail.split('@')[0] : 'Usuario'
+        
+        const { data: newPerfil, error: errorCreate } = await supabase
+          .from('usuarios')
+          .insert({
+            id: userId,
+            nombre: nombreTemp,
+            correo: userEmail || '',
+            email: userEmail || '',
+            tipo_usuario: 'receptor'
+          })
+          .select()
+          .single()
+        
+        if (!mountedRef.current) return
+        
+        if (errorCreate) {
+          setError(errorCreate.message)
+        } else {
+          setPerfil(newPerfil)
+          setError(null)
+        }
+      } else if (errorPerfil) {
+        setError(errorPerfil.message)
+      } else {
+        setPerfil(data || null)
+        setError(null)
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setError(err.message)
+      }
+    }
+  }
 
   useEffect(() => {
-    async function verificarAuth() {
+    mountedRef.current = true
+    setCargando(true)
+    setError(null)
+    initCompleteRef.current = false
+
+    let isCancelled = false
+
+    async function initAuth() {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (user) {
-          setUsuario(user)
-          const { data } = await supabase.from('usuarios').select('*').eq('id', user.id).single()
-          setPerfil(data)
+        const { data: { session } } = await supabase.auth.getSession()
+        
+        if (isCancelled || !mountedRef.current) return
+        
+        if (session?.user) {
+          setUsuario(session.user)
+          await cargarPerfil(session.user.id, session.user.email)
         }
-      } catch (error) {
-        console.error('Error:', error)
-      } finally {
+        
+        initCompleteRef.current = true
+        setCargando(false)
+      } catch (err) {
+        if (isCancelled || !mountedRef.current) return
+        setError(err.message)
+        initCompleteRef.current = true
         setCargando(false)
       }
     }
 
-    verificarAuth()
+    initAuth()
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        setUsuario(session.user)
-        const { data } = await supabase.from('usuarios').select('*').eq('id', session.user.id).single()
-        setPerfil(data)
-      } else {
+      if (!mountedRef.current) return
+      
+      if (event === 'SIGNED_OUT' || !session) {
         setUsuario(null)
         setPerfil(null)
+        initCompleteRef.current = false
+        setCargando(false)
+      } else if (session?.user && !isCancelled) {
+        const isSameUser = usuario?.id === session.user.id
+        
+        setUsuario(session.user)
+        
+        if (!isSameUser && initCompleteRef.current) {
+          await cargarPerfil(session.user.id, session.user.email)
+        }
+        
+        if (initCompleteRef.current) {
+          setCargando(false)
+        }
       }
-      setCargando(false)
     })
 
-    return () => subscription.unsubscribe()
+    // Timeout de seguridad - 5 segundos maximo
+    const timeoutId = setTimeout(() => {
+      if (mountedRef.current && !initCompleteRef.current) {
+        console.log('Timeout: forzando carga completa')
+        setCargando(false)
+        initCompleteRef.current = true
+      }
+    }, 5000)
+
+    return () => {
+      isCancelled = true
+      mountedRef.current = false
+      clearTimeout(timeoutId)
+      subscription.unsubscribe()
+    }
   }, [])
 
   async function login(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) throw error
-    return data
+    setError(null)
+    
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ 
+        email, 
+        password 
+      })
+      
+      if (error) {
+        throw error
+      }
+      
+      return data
+    } catch (err) {
+      setError(err.message)
+      throw err
+    }
   }
 
   async function registro(email, password, nombre, tipo_usuario) {
-    const { data, error } = await supabase.auth.signUp({ 
-      email, 
-      password, 
-      options: { data: { nombre, tipo_usuario } } 
-    })
-    if (error) throw error
-    if (data.user) {
-      await crearPerfilUsuario(data.user.id, nombre, email, tipo_usuario)
+    setError(null)
+    
+    try {
+      const { data, error } = await supabase.auth.signUp({ 
+        email, 
+        password, 
+        options: { 
+          data: { 
+            nombre, 
+            tipo_usuario 
+          } 
+        } 
+      })
+      
+      if (error) {
+        throw error
+      }
+      
+      if (data?.user) {
+        const { error: errorInsert } = await supabase.from('usuarios').insert([{
+          id: data.user.id,
+          nombre,
+          email,
+          tipo_usuario: tipo_usuario || 'receptor'
+        }])
+
+        if (errorInsert) {
+          console.warn('Error al crear perfil:', errorInsert.message)
+        }
+
+        setUsuario(data.user)
+        setPerfil({
+          id: data.user.id,
+          nombre,
+          email,
+          tipo_usuario: tipo_usuario || 'receptor'
+        })
+      }
+      
+      return data
+    } catch (err) {
+      setError(err.message)
+      throw err
     }
-    return data
   }
 
   async function logout() {
-    await supabase.auth.signOut()
-    setUsuario(null)
-    setPerfil(null)
+    try {
+      await supabase.auth.signOut()
+    } catch (err) {
+      console.error('Error en logout:', err)
+    } finally {
+      setUsuario(null)
+      setPerfil(null)
+      initCompleteRef.current = false
+    }
+  }
+
+  async function actualizarPerfil(datos) {
+    if (!usuario) return
+    
+    try {
+      const { error } = await supabase
+        .from('usuarios')
+        .update(datos)
+        .eq('id', usuario.id)
+      
+      if (error) throw error
+      
+      setPerfil(prev => ({ ...prev, ...datos }))
+    } catch (err) {
+      console.error('Error al actualizar perfil:', err)
+      throw err
+    }
   }
 
   return (
@@ -72,11 +233,13 @@ export function AuthProvider({ children }) {
       usuario,
       perfil,
       cargando,
+      error,
       login,
       registro,
       logout,
+      actualizarPerfil,
       esDonante: perfil?.tipo_usuario === 'donante',
-      esSolicitante: perfil?.tipo_usuario === 'solicitante'
+      esReceptor: perfil?.tipo_usuario === 'receptor'
     }}>
       {children}
     </AuthContext.Provider>
