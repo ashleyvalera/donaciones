@@ -1,19 +1,20 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
+import { normalizeTipoUsuario } from '../lib/auth'
 import './SelectTipo.css'
 
 export default function SelectTipo() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const tipoDefault = searchParams.get('tipo') || ''
+  const tipoDefault = normalizeTipoUsuario(searchParams.get('tipo') || '')
   
   const [seleccion, setSeleccion] = useState(tipoDefault)
 
   function handleContinuar() {
     if (seleccion === 'receptor') {
       navigate('/registro?tipo=receptor')
-    } else if (seleccion === 'donador') {
-      navigate('/registro?tipo=donador')
+    } else if (seleccion === 'donante') {
+      navigate('/registro?tipo=donante')
     }
   }
 
@@ -40,8 +41,8 @@ export default function SelectTipo() {
           </div>
 
           <div 
-            className={`tipo-card ${seleccion === 'donador' ? 'selected' : ''}`}
-            onClick={() => setSeleccion('donador')}
+            className={`tipo-card ${seleccion === 'donante' ? 'selected' : ''}`}
+            onClick={() => setSeleccion('donante')}
           >
             <div className="tipo-icon">💚</div>
             <h2>Quiero Donar / Ayudar</h2>

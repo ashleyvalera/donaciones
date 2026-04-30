@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
+import { getDashboardRoute } from '../lib/auth'
 import './Auth.css'
 
 export default function Login() {
@@ -15,14 +16,10 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
-    if (usuario && perfil && enviando) {
-      setEnviando(false)
-    }
-    
     if (cargando) return
     
     if (usuario && perfil) {
-      navigate(perfil.tipo_usuario === 'donante' || perfil.tipo_usuario === 'donador' ? '/donador' : '/dashboard', { replace: true })
+      navigate(getDashboardRoute(perfil.tipo_usuario), { replace: true })
     }
   }, [usuario, perfil, cargando, navigate])
 

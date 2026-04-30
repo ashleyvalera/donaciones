@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
+import { useAuth } from '../context/useAuth'
 
 export default function Perfil() {
   const navigate = useNavigate()
@@ -22,21 +21,22 @@ export default function Perfil() {
   async function handleGuardar(e) {
     e.preventDefault()
     setCargando(true)
-    
-    const { error } = await supabase.from('usuarios').update({
+
+    const cambiosPerfil = {
       nombre: datos.nombre,
       telefono: datos.telefono,
       ubicacion: datos.ubicacion,
       bio: datos.bio
-    }).eq('id', usuario.id)
-    
-    if (error) {
-      alert('Error al actualizar perfil')
-    } else {
-      alert('¡Perfil actualizado!')
-      actualizarPerfil()
     }
-    setCargando(false)
+
+    try {
+      await actualizarPerfil(cambiosPerfil)
+      alert('¡Perfil actualizado!')
+    } catch {
+      alert('Error al actualizar perfil')
+    } finally {
+      setCargando(false)
+    }
   }
 
   return (

@@ -3,39 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import './Landing.css'
 
-const CASOS_DESTACADOS = [
-  {
-    id: '1',
-    titulo: 'Familia necesita alimentos',
-    categoria: 'alimentos',
-    urgencia: 'alta',
-    descripcion: 'Familia de 4 personas necesita ayuda con alimentación básica',
-    ubicacion: 'Ciudad de México',
-    estado: 'pendiente',
-    imagen: 'https://images.unsplash.com/photo-1593113598332-c6a992e7b2af?w=400'
-  },
-  {
-    id: '2',
-    titulo: 'Útiles escolares para niños',
-    categoria: 'educacion',
-    urgency: 'media',
-    descripcion: 'Necesitamos útiles escolares para el ciclo escolar 2024',
-    ubicacion: 'Guadalajara',
-    estado: 'pendiente',
-    imagen: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=400'
-  },
-  {
-    id: '3',
-    titulo: 'Medicamentos para adulto mayor',
-    categoria: 'salud',
-    urgencia: 'alta',
-    descripcion: 'Adulto mayor necesita medicamentos para diabetes e hipertensión',
-    ubicacion: 'Monterrey',
-    estado: 'pendiente',
-    imagen: 'https://images.unsplash.com/photo-1559757148-5c350d0bf2e3?w=400'
-  }
-]
-
 const CATEGORIAS = {
   alimentos: { icon: '🍞', label: 'Alimentos', color: '#22C55E' },
   salud: { icon: '💊', label: 'Salud', color: '#EF4444' },
@@ -57,10 +24,6 @@ export default function Landing() {
   const [cargando, setCargando] = useState(true)
   const navigate = useNavigate()
 
-  useEffect(() => {
-    cargarCasos()
-  }, [])
-
   async function cargarCasos() {
     setCargando(true)
     const { data } = await supabase
@@ -73,12 +36,16 @@ export default function Landing() {
     setCargando(false)
   }
 
+  useEffect(() => {
+    cargarCasos()
+  }, [])
+
   function handleNecesitoAyuda() {
     navigate('/seleccionar-tipo?tipo=receptor')
   }
 
   function handleQuieroDonar() {
-    navigate('/seleccionar-tipo?tipo=donador')
+    navigate('/seleccionar-tipo?tipo=donante')
   }
 
   return (

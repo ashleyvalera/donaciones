@@ -1,7 +1,18 @@
-import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { isAdminTipoUsuario, isDonanteTipoUsuario, normalizeTipoUsuario } from '../lib/auth'
+import { AuthContext } from './auth-context'
 
-const AuthContext = createContext()
+const SESSION_STORAGE_ERROR_PATTERNS = [
+  'invalid refresh token',
+  'refresh token not found',
+  'refresh token has been revoked',
+  'session from session_id claim in JWT does not exist',
+  'user from sub claim in JWT does not exist',
+  'JWT expired',
+  'Auth session missing',
+  'Invalid Refresh Token',
+]
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null)
@@ -10,9 +21,86 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState(null)
   
   const mountedRef = useRef(true)
-  const initCompleteRef = useRef(false)
 
-  async function cargarPerfil(userId, userEmail) {
+  const resetAuthState = useCallback(() => {
+    if (!mountedRef.current) return
+
+    setUsuario(null)
+    setPerfil(null)
+    setError(null)
+    setCargando(false)
+  }, [])
+
+  function getSupabaseStorageKeys() {
+    try {
+      const projectRef = new URL(import.meta.env.VITE_SUPABASE_URL).hostname.split('.')[0]
+
+      return [
+        `sb-${projectRef}-auth-token`,
+        `sb-${projectRef}-auth-token-code-verifier`,
+      ]
+    } catch {
+      return []
+    }
+  }
+
+  const purgeSupabaseStorage = useCallback(() => {
+    const keys = getSupabaseStorageKeys()
+
+    if (typeof window === 'undefined' || keys.length === 0) return
+
+    for (const key of keys) {
+      window.localStorage.removeItem(key)
+      window.sessionStorage.removeItem(key)
+    }
+  }, [])
+
+  function isSessionStorageError(err) {
+    const message = err?.message || ''
+
+    return SESSION_STORAGE_ERROR_PATTERNS.some((pattern) => message.includes(pattern))
+  }
+
+  const clearBrokenSession = useCallback(async (userMessage = null) => {
+    try {
+      await supabase.auth.signOut({ scope: 'local' })
+    } catch {
+      // Si el storage ya está corrupto, hacemos purge manual debajo.
+    } finally {
+      purgeSupabaseStorage()
+
+      if (mountedRef.current) {
+        setUsuario(null)
+        setPerfil(null)
+        setError(userMessage)
+        setCargando(false)
+      }
+    }
+  }, [purgeSupabaseStorage])
+
+  function getAuthErrorMessage(err) {
+    const message = err?.message || 'Ocurrió un error de autenticación'
+
+    if (message === 'Invalid login credentials') {
+      return 'Correo o contraseña incorrectos'
+    }
+
+    if (message.includes('Email not confirmed')) {
+      return 'Tu correo aún no ha sido confirmado en Supabase'
+    }
+
+    if (message.includes('already registered') || message.includes('already been registered')) {
+      return 'Este correo ya está registrado'
+    }
+
+    if (message.toLowerCase().includes('rate limit') || message.toLowerCase().includes('over_email_send_rate_limit')) {
+      return 'Se alcanzó el límite de intentos. Intenta más tarde'
+    }
+
+    return message
+  }
+
+  async function cargarPerfil(userId, userEmail, metadata = {}) {
     if (!mountedRef.current || !userId) return
     
     try {
@@ -25,7 +113,8 @@ export function AuthProvider({ children }) {
       if (!mountedRef.current) return
       
       if (errorPerfil && errorPerfil.code === 'PGRST116') {
-        const nombreTemp = userEmail ? userEmail.split('@')[0] : 'Usuario'
+        const nombreTemp = metadata.nombre || metadata.full_name || (userEmail ? userEmail.split('@')[0] : 'Usuario')
+        const tipoUsuario = normalizeTipoUsuario(metadata.tipo_usuario || metadata.role || 'receptor')
         
         const { data: newPerfil, error: errorCreate } = await supabase
           .from('usuarios')
@@ -34,7 +123,7 @@ export function AuthProvider({ children }) {
             nombre: nombreTemp,
             correo: userEmail || '',
             email: userEmail || '',
-            tipo_usuario: 'receptor'
+            tipo_usuario: tipoUsuario
           })
           .select()
           .single()
@@ -62,29 +151,38 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     mountedRef.current = true
-    setCargando(true)
-    setError(null)
-    initCompleteRef.current = false
 
     let isCancelled = false
+
+    async function applySession(session) {
+      if (isCancelled || !mountedRef.current) return
+
+      if (!session?.user) {
+        resetAuthState()
+        return
+      }
+
+      setUsuario(session.user)
+      await cargarPerfil(session.user.id, session.user.email, session.user.user_metadata)
+      
+      if (!isCancelled && mountedRef.current) {
+        setCargando(false)
+      }
+    }
 
     async function initAuth() {
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        
-        if (isCancelled || !mountedRef.current) return
-        
-        if (session?.user) {
-          setUsuario(session.user)
-          await cargarPerfil(session.user.id, session.user.email)
-        }
-        
-        initCompleteRef.current = true
-        setCargando(false)
+        await applySession(session)
       } catch (err) {
         if (isCancelled || !mountedRef.current) return
-        setError(err.message)
-        initCompleteRef.current = true
+
+        if (isSessionStorageError(err)) {
+          await clearBrokenSession('Tu sesión anterior venció. Inicia sesión nuevamente.')
+          return
+        }
+
+        setError(getAuthErrorMessage(err))
         setCargando(false)
       }
     }
@@ -92,53 +190,55 @@ export function AuthProvider({ children }) {
     initAuth()
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (!mountedRef.current) return
-      
-      if (event === 'SIGNED_OUT' || !session) {
-        setUsuario(null)
-        setPerfil(null)
-        initCompleteRef.current = false
-        setCargando(false)
-      } else if (session?.user && !isCancelled) {
-        const isSameUser = usuario?.id === session.user.id
-        
-        setUsuario(session.user)
-        
-        if (!isSameUser && initCompleteRef.current) {
-          await cargarPerfil(session.user.id, session.user.email)
-        }
-        
-        if (initCompleteRef.current) {
-          setCargando(false)
-        }
-      }
-    })
+      if (!mountedRef.current || isCancelled) return
 
-    // Timeout de seguridad - 5 segundos maximo
-    const timeoutId = setTimeout(() => {
-      if (mountedRef.current && !initCompleteRef.current) {
-        console.log('Timeout: forzando carga completa')
-        setCargando(false)
-        initCompleteRef.current = true
+      if (event === 'SIGNED_OUT') {
+        resetAuthState()
+        return
       }
-    }, 5000)
+
+      if (!session?.user) {
+        resetAuthState()
+        return
+      }
+
+      if (event === 'TOKEN_REFRESHED') {
+        setUsuario(session.user)
+        return
+      }
+
+      setCargando(true)
+
+      await applySession(session)
+    })
 
     return () => {
       isCancelled = true
       mountedRef.current = false
-      clearTimeout(timeoutId)
       subscription.unsubscribe()
     }
-  }, [])
+  }, [clearBrokenSession, resetAuthState])
 
   async function login(email, password) {
     setError(null)
     
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ 
+      let { data, error } = await supabase.auth.signInWithPassword({ 
         email, 
         password 
       })
+
+      if (error && isSessionStorageError(error)) {
+        await clearBrokenSession()
+
+        const retryResult = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+
+        data = retryResult.data
+        error = retryResult.error
+      }
       
       if (error) {
         throw error
@@ -146,8 +246,9 @@ export function AuthProvider({ children }) {
       
       return data
     } catch (err) {
-      setError(err.message)
-      throw err
+      const friendlyMessage = getAuthErrorMessage(err)
+      setError(friendlyMessage)
+      throw new Error(friendlyMessage, { cause: err })
     }
   }
 
@@ -155,13 +256,15 @@ export function AuthProvider({ children }) {
     setError(null)
     
     try {
+      const tipoNormalizado = normalizeTipoUsuario(tipo_usuario)
+
       const { data, error } = await supabase.auth.signUp({ 
         email, 
         password, 
         options: { 
           data: { 
             nombre, 
-            tipo_usuario 
+            tipo_usuario: tipoNormalizado,
           } 
         } 
       })
@@ -170,31 +273,18 @@ export function AuthProvider({ children }) {
         throw error
       }
       
-      if (data?.user) {
-        const { error: errorInsert } = await supabase.from('usuarios').insert([{
-          id: data.user.id,
+      if (data?.user && data?.session) {
+        await cargarPerfil(data.user.id, data.user.email, {
           nombre,
-          email,
-          tipo_usuario: tipo_usuario || 'receptor'
-        }])
-
-        if (errorInsert) {
-          console.warn('Error al crear perfil:', errorInsert.message)
-        }
-
-        setUsuario(data.user)
-        setPerfil({
-          id: data.user.id,
-          nombre,
-          email,
-          tipo_usuario: tipo_usuario || 'receptor'
+          tipo_usuario: tipoNormalizado,
         })
       }
       
       return data
     } catch (err) {
-      setError(err.message)
-      throw err
+      const friendlyMessage = getAuthErrorMessage(err)
+      setError(friendlyMessage)
+      throw new Error(friendlyMessage, { cause: err })
     }
   }
 
@@ -204,9 +294,8 @@ export function AuthProvider({ children }) {
     } catch (err) {
       console.error('Error en logout:', err)
     } finally {
-      setUsuario(null)
-      setPerfil(null)
-      initCompleteRef.current = false
+      purgeSupabaseStorage()
+      resetAuthState()
     }
   }
 
@@ -238,18 +327,11 @@ export function AuthProvider({ children }) {
       registro,
       logout,
       actualizarPerfil,
-      esDonante: perfil?.tipo_usuario === 'donante',
-      esReceptor: perfil?.tipo_usuario === 'receptor'
+      esDonante: isDonanteTipoUsuario(perfil?.tipo_usuario),
+      esReceptor: normalizeTipoUsuario(perfil?.tipo_usuario) === 'receptor',
+      esAdmin: isAdminTipoUsuario(perfil?.tipo_usuario),
     }}>
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth debe usarse dentro de AuthProvider')
-  }
-  return context
 }

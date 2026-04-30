@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 
 export default function Registro() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [tipo_usuario, setTipo_usuario] = useState('solicitante')
+  const [tipo_usuario, setTipo_usuario] = useState('receptor')
   const [error, setError] = useState('')
   const [exito, setExito] = useState(false)
   const [cargando, setCargando] = useState(false)
@@ -93,7 +93,7 @@ export default function Registro() {
           <div className="form-group">
             <label>Tipo de usuario</label>
             <select value={tipo_usuario} onChange={(e) => setTipo_usuario(e.target.value)}>
-              <option value="solicitante">Solicitante</option>
+              <option value="receptor">Solicitante</option>
               <option value="donante">Donante</option>
             </select>
           </div>

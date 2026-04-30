@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
+import { getDashboardRoute, normalizeTipoUsuario } from '../lib/auth'
 import './Auth.css'
 
 export default function Registro() {
   const [searchParams] = useSearchParams()
-  const tipoDefault = searchParams.get('tipo') || 'donador'
+  const tipoDefault = normalizeTipoUsuario(searchParams.get('tipo') || 'donante')
   
   const navigate = useNavigate()
   const { registro } = useAuth()
@@ -38,12 +39,8 @@ export default function Registro() {
     setCargando(true)
     try {
       await registro(formData.email, formData.password, formData.nombre, formData.tipo_usuario)
-      
-      if (formData.tipo_usuario === 'receptor') {
-        navigate('/dashboard')
-      } else {
-        navigate('/donador')
-      }
+
+      navigate(getDashboardRoute(formData.tipo_usuario), { replace: true })
     } catch (err) {
       setError(err.message || 'Error al registrarse')
     } finally {
@@ -78,8 +75,8 @@ export default function Registro() {
               </button>
               <button
                 type="button"
-                className={formData.tipo_usuario === 'donador' ? 'active' : ''}
-                onClick={() => setFormData({...formData, tipo_usuario: 'donador'})}
+                className={formData.tipo_usuario === 'donante' ? 'active' : ''}
+                onClick={() => setFormData({...formData, tipo_usuario: 'donante'})}
               >
                 💚 Quiero Ayudar
               </button>

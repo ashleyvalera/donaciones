@@ -1,5 +1,5 @@
-import { useAuth } from '../../context/AuthContext'
-import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../context/useAuth'
+import { isDonanteTipoUsuario } from '../../lib/auth'
 
 function Logo() {
   return (
@@ -14,10 +14,10 @@ function Logo() {
 }
 
 export default function Header() {
-  const { perfil } = useAuth()
+  const { perfil, logout } = useAuth()
 
   async function handleLogout() {
-    await supabase.auth.signOut()
+    await logout()
     window.location.href = '/login'
   }
 
@@ -38,7 +38,7 @@ export default function Header() {
           <div className="user-info">
             <span className="user-name">{perfil.nombre}</span>
             <span className={`user-type ${perfil.tipo_usuario}`}>
-              {perfil.tipo_usuario === 'donante' ? 'Donante' : 'Solicitante'}
+              {isDonanteTipoUsuario(perfil.tipo_usuario) ? 'Donante' : 'Solicitante'}
             </span>
           </div>
         )}
