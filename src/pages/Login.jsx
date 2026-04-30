@@ -6,7 +6,7 @@ import './Auth.css'
 
 export default function Login() {
   const navigate = useNavigate()
-  const { login, usuario, perfil, cargando } = useAuth()
+  const { login, usuario, perfil, cargando, perfilCargando } = useAuth()
   
   const [formData, setFormData] = useState({
     email: '',
@@ -16,12 +16,12 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
-    if (cargando) return
+    if (cargando || perfilCargando) return
     
     if (usuario && perfil) {
       navigate(getDashboardRoute(perfil.tipo_usuario), { replace: true })
     }
-  }, [usuario, perfil, cargando, navigate])
+  }, [usuario, perfil, cargando, perfilCargando, navigate])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -32,6 +32,7 @@ export default function Login() {
       await login(formData.email, formData.password)
     } catch (err) {
       setError(err.message || 'Error al iniciar sesión')
+    } finally {
       setEnviando(false)
     }
   }

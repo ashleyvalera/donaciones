@@ -18,15 +18,18 @@ export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null)
   const [perfil, setPerfil] = useState(null)
   const [cargando, setCargando] = useState(true)
+  const [perfilCargando, setPerfilCargando] = useState(false)
   const [error, setError] = useState(null)
   
   const mountedRef = useRef(true)
+  const perfilPromiseRef = useRef(null)
 
   const resetAuthState = useCallback(() => {
     if (!mountedRef.current) return
 
     setUsuario(null)
     setPerfil(null)
+    setPerfilCargando(false)
     setError(null)
     setCargando(false)
   }, [])
@@ -72,6 +75,7 @@ export function AuthProvider({ children }) {
       if (mountedRef.current) {
         setUsuario(null)
         setPerfil(null)
+        setPerfilCargando(false)
         setError(userMessage)
         setCargando(false)
       }
@@ -100,54 +104,92 @@ export function AuthProvider({ children }) {
     return message
   }
 
-  async function cargarPerfil(userId, userEmail, metadata = {}) {
-    if (!mountedRef.current || !userId) return
-    
-    try {
-      const { data, error: errorPerfil } = await supabase
-        .from('usuarios')
-        .select('*')
-        .eq('id', userId)
-        .single()
-      
-      if (!mountedRef.current) return
-      
-      if (errorPerfil && errorPerfil.code === 'PGRST116') {
-        const nombreTemp = metadata.nombre || metadata.full_name || (userEmail ? userEmail.split('@')[0] : 'Usuario')
-        const tipoUsuario = normalizeTipoUsuario(metadata.tipo_usuario || metadata.role || 'receptor')
-        
-        const { data: newPerfil, error: errorCreate } = await supabase
-          .from('usuarios')
-          .insert({
-            id: userId,
-            nombre: nombreTemp,
-            correo: userEmail || '',
-            email: userEmail || '',
-            tipo_usuario: tipoUsuario
-          })
-          .select()
-          .single()
-        
-        if (!mountedRef.current) return
-        
-        if (errorCreate) {
-          setError(errorCreate.message)
-        } else {
-          setPerfil(newPerfil)
+  const fetchPerfil = useCallback(async (userId) => {
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle()
+
+    if (error) {
+      throw error
+    }
+
+    return data
+  }, [])
+
+  const ensurePerfil = useCallback(async (user, metadata = {}) => {
+    if (!user?.id) {
+      throw new Error('No se encontró el usuario autenticado')
+    }
+
+    if (perfilPromiseRef.current?.userId === user.id) {
+      return perfilPromiseRef.current.promise
+    }
+
+    const promise = (async () => {
+      if (mountedRef.current) {
+        setPerfilCargando(true)
+      }
+
+      try {
+        let perfilActual = await fetchPerfil(user.id)
+
+        if (!perfilActual) {
+          const nombreTemp = metadata.nombre || metadata.full_name || (user.email ? user.email.split('@')[0] : 'Usuario')
+          const tipoUsuario = normalizeTipoUsuario(metadata.tipo_usuario || metadata.role || 'receptor')
+
+          const { error: errorCreate } = await supabase
+            .from('usuarios')
+            .insert({
+              id: user.id,
+              nombre: nombreTemp,
+              correo: user.email || '',
+              email: user.email || '',
+              tipo_usuario: tipoUsuario,
+            })
+
+          if (errorCreate && !String(errorCreate.message || '').toLowerCase().includes('duplicate')) {
+            throw errorCreate
+          }
+
+          perfilActual = await fetchPerfil(user.id)
+        }
+
+        if (!perfilActual) {
+          throw new Error('No pudimos crear tu perfil. Intenta nuevamente.')
+        }
+
+        if (mountedRef.current) {
+          setPerfil(perfilActual)
           setError(null)
         }
-      } else if (errorPerfil) {
-        setError(errorPerfil.message)
-      } else {
-        setPerfil(data || null)
-        setError(null)
+
+        return perfilActual
+      } catch (err) {
+        const message = err?.message || 'No pudimos preparar tu perfil. Intenta nuevamente.'
+
+        if (mountedRef.current) {
+          setPerfil(null)
+          setError(message)
+        }
+
+        throw new Error(message, { cause: err })
+      } finally {
+        if (mountedRef.current) {
+          setPerfilCargando(false)
+        }
+
+        if (perfilPromiseRef.current?.userId === user.id) {
+          perfilPromiseRef.current = null
+        }
       }
-    } catch (err) {
-      if (mountedRef.current) {
-        setError(err.message)
-      }
-    }
-  }
+    })()
+
+    perfilPromiseRef.current = { userId: user.id, promise }
+
+    return promise
+  }, [fetchPerfil])
 
   useEffect(() => {
     mountedRef.current = true
@@ -163,7 +205,7 @@ export function AuthProvider({ children }) {
       }
 
       setUsuario(session.user)
-      await cargarPerfil(session.user.id, session.user.email, session.user.user_metadata)
+      await ensurePerfil(session.user, session.user.user_metadata)
       
       if (!isCancelled && mountedRef.current) {
         setCargando(false)
@@ -217,7 +259,7 @@ export function AuthProvider({ children }) {
       mountedRef.current = false
       subscription.unsubscribe()
     }
-  }, [clearBrokenSession, resetAuthState])
+  }, [clearBrokenSession, ensurePerfil, resetAuthState])
 
   async function login(email, password) {
     setError(null)
@@ -242,6 +284,13 @@ export function AuthProvider({ children }) {
       
       if (error) {
         throw error
+      }
+
+      try {
+        await ensurePerfil(data.user, data.user.user_metadata)
+      } catch (err) {
+        await clearBrokenSession('No pudimos cargar tu perfil. Inicia sesión nuevamente.')
+        throw err
       }
       
       return data
@@ -273,15 +322,19 @@ export function AuthProvider({ children }) {
         throw error
       }
       
-      if (data?.user && data?.session) {
-        await cargarPerfil(data.user.id, data.user.email, {
-          nombre,
-          tipo_usuario: tipoNormalizado,
-        })
+      if (!data?.user) {
+        throw new Error('No se pudo completar el registro')
       }
+
+      await ensurePerfil(data.user, {
+        nombre,
+        tipo_usuario: tipoNormalizado,
+      })
       
       return data
     } catch (err) {
+      await clearBrokenSession()
+
       const friendlyMessage = getAuthErrorMessage(err)
       setError(friendlyMessage)
       throw new Error(friendlyMessage, { cause: err })
@@ -322,6 +375,7 @@ export function AuthProvider({ children }) {
       usuario,
       perfil,
       cargando,
+      perfilCargando,
       error,
       login,
       registro,

@@ -15,9 +15,9 @@ import { getDashboardRoute, isAdminTipoUsuario } from './lib/auth'
 import './index.css'
 
 function ProtectedRoute({ children, requireAdmin = false }) {
-  const { usuario, perfil, cargando } = useAuth()
+  const { usuario, perfil, cargando, perfilCargando, error, logout } = useAuth()
   
-  if (cargando) {
+  if (cargando || perfilCargando) {
     return <div className="loading-screen"><div className="spinner"></div><p>Cargando DonaConexión...</p></div>
   }
   
@@ -26,7 +26,13 @@ function ProtectedRoute({ children, requireAdmin = false }) {
   }
 
   if (!perfil) {
-    return <div className="loading-screen"><div className="spinner"></div><p>Cargando perfil...</p></div>
+    return (
+      <div className="loading-screen">
+        <div className="spinner"></div>
+        <p>{error || 'No pudimos cargar tu perfil.'}</p>
+        <button type="button" className="btn-submit" onClick={logout}>Volver a iniciar sesión</button>
+      </div>
+    )
   }
 
   if (requireAdmin && !isAdminTipoUsuario(perfil?.tipo_usuario)) {

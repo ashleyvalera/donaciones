@@ -9,7 +9,7 @@ export default function Registro() {
   const tipoDefault = normalizeTipoUsuario(searchParams.get('tipo') || 'donante')
   
   const navigate = useNavigate()
-  const { registro } = useAuth()
+  const { registro, perfilCargando } = useAuth()
   
   const [formData, setFormData] = useState({
     nombre: '',
@@ -38,9 +38,9 @@ export default function Registro() {
 
     setCargando(true)
     try {
-      await registro(formData.email, formData.password, formData.nombre, formData.tipo_usuario)
+      const data = await registro(formData.email, formData.password, formData.nombre, formData.tipo_usuario)
 
-      navigate(getDashboardRoute(formData.tipo_usuario), { replace: true })
+      navigate(getDashboardRoute(data.user?.user_metadata?.tipo_usuario || formData.tipo_usuario), { replace: true })
     } catch (err) {
       setError(err.message || 'Error al registrarse')
     } finally {
@@ -137,8 +137,8 @@ export default function Registro() {
             />
           </div>
 
-          <button type="submit" className="btn-submit" disabled={cargando}>
-            {cargando ? 'Creando cuenta...' : 'Crear Cuenta'}
+          <button type="submit" className="btn-submit" disabled={cargando || perfilCargando}>
+            {cargando || perfilCargando ? 'Creando cuenta...' : 'Crear Cuenta'}
           </button>
         </form>
 
